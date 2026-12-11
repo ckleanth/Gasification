@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>A wood-powder cyclone gasifier in two codes — Dr George Constandinides</title>
+<meta name="description" content="Gasification case study: the wood-powder cyclone gasifier of Fredriksson (1999), 36 kg/h of wood powder with 52.2 kg/h of air, solved in Ansys CFX 2025 R2 and in OpenFOAM v1912 on the same mesh, each code also running the other code's gas chemistry: five transient runs to 1.5 s against the measured outlet gas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Same design tokens as the portfolio (George_Constandinides_Portfolio_protected_2.html) */
+  :root{
+    --bg:#080B11; --bg-2:#0A0E16; --panel:#0D131D;
+    --line:rgba(255,255,255,0.085); --line-2:rgba(255,255,255,0.05);
+    --text:#E9EDF1; --muted:#98A4B1; --faint:#7D8999;
+    --cool:#35D6E0; --warm:#FFC24B; --hot:#FF5E3A; --cool-deep:#072329;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} }
+  body{background:var(--bg);color:var(--text);font-family:"Hanken Grotesk",system-ui,sans-serif;
+       font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  :focus-visible{outline:2px solid var(--cool);outline-offset:3px;border-radius:2px}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  .wrap{width:min(1100px, calc(100% - 32px));margin:0 auto}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--cool);color:#000;padding:.5rem .8rem;z-index:100}
+  .skip:focus{left:16px;top:12px}
+
+  /* nav */
+  .nav{position:sticky;top:0;z-index:50;background:rgba(8,11,17,.86);backdrop-filter:blur(9px);border-bottom:1px solid var(--line-2)}
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 0}
+  .brand{font-family:"Space Grotesk",sans-serif;font-weight:600;text-decoration:none;letter-spacing:.01em;white-space:nowrap}
+  .brand span{color:var(--cool)}
+  .nav ul{display:flex;gap:1.1rem;list-style:none;font-size:.82rem}
+  .nav ul a{text-decoration:none;color:var(--muted);white-space:nowrap}
+  .nav ul a:hover{color:var(--text)}
+  @media (max-width:960px){ .nav ul{display:none} }
+
+  /* hero */
+  .hero{padding:clamp(3.5rem,8vw,6.5rem) 0 clamp(2.5rem,5vw,4rem);
+        background:radial-gradient(1200px 500px at 85% -10%, rgba(53,214,224,.10), transparent 60%),
+                   radial-gradient(900px 400px at -10% 110%, rgba(255,94,58,.07), transparent 60%)}
+  .eyebrow{font-family:"IBM Plex Mono",monospace;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cool);margin-bottom:1rem}
+  h1{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(2.1rem,5.2vw,3.6rem);line-height:1.08;letter-spacing:-.015em;max-width:20ch}
+  .lede{color:var(--muted);font-size:clamp(1.05rem,1.6vw,1.2rem);max-width:70ch;margin-top:1.2rem}
+  .tags{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1.4rem}
+  .tag{font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:.2rem .65rem}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;margin-top:2.4rem;
+         background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .stat{background:var(--panel);padding:1.1rem 1.2rem}
+  .stat .v{font-family:"Space Grotesk",sans-serif;font-size:1.7rem;font-weight:600;color:var(--text)}
+  .stat .v em{font-style:normal;color:var(--cool)}
+  .stat .k{font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--muted);margin-top:.2rem}
+
+  /* sections */
+  .section{padding:clamp(3rem,7vw,5.5rem) 0;border-top:1px solid var(--line-2)}
+  h2{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(1.55rem,3.2vw,2.3rem);line-height:1.15;letter-spacing:-.01em;margin-bottom:1.1rem;max-width:28ch}
+  h3{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:1.15rem;margin:1.6rem 0 .5rem}
+  .prose{max-width:68ch}
+  .prose p + p{margin-top:.9rem}
+  .prose ul,.prose ol{margin:.6rem 0 0 1.2rem}
+  .prose li{margin:.35rem 0}
+  .muted{color:var(--muted)}
+
+  /* links */
+  .btns{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.6rem}
+  .btn{display:inline-flex;align-items:center;gap:.45rem;text-decoration:none;font-weight:600;font-size:.95rem;
+       padding:.65rem 1rem;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+  .btn.primary{background:var(--cool);color:#00191c;border-color:transparent}
+  .btn:hover{border-color:var(--cool)}
+
+  footer{border-top:1px solid var(--line-2);padding:2.2rem 0 3rem;color:var(--faint);font-size:.88rem}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:.6rem 1.5rem;justify-content:space-between}
+  footer a{color:var(--muted)}
+
+  /* additions for this page */
+  sup,sub{line-height:0}
+  section[id]{scroll-margin-top:4.2rem}
+  .credit-line{font-size:.78rem;color:var(--faint);margin-top:.35rem;overflow-wrap:anywhere}
+  .credit-line a{color:inherit}
+
+  /* pictures: the flow pictures fill their frame, the charts and drawings are light; each opens enlarged */
+  .shot{margin:1.6rem 0 0}
+  .zoom{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;
+        cursor:zoom-in;font:inherit;color:inherit}
+  .zoom:hover{border-color:rgba(53,214,224,.55)}
+  .zoom img{display:block;width:100%;height:auto}
+  .shot.light .zoom{background:#fff}
+  .shot figcaption,.vid figcaption{font-size:.9rem;color:var(--muted);margin-top:.6rem;max-width:80ch}
+  .shot figcaption .mono,.vid figcaption .mono{color:var(--cool);margin-right:.4rem}
+  .shot.mid{max-width:900px}
+  .shot.narrow{max-width:640px}
+  .hero-shot{margin:2rem 0 0;max-width:760px}
+  .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;margin-top:1.4rem}
+  @media (max-width:640px){ .gallery{grid-template-columns:1fr} }
+  .gallery .shot{margin-top:0}
+  .hint{font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--faint);margin-top:.9rem}
+
+  /* videos with a choice: one player, a button per video */
+  .vid{margin:1.8rem 0 0}
+  .vid video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:12px;border:1px solid var(--line)}
+  .cases{display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 .7rem}
+  .cases button{font:500 .76rem/1 "IBM Plex Mono",monospace;letter-spacing:.03em;color:var(--muted);background:var(--panel);
+                border:1px solid var(--line);border-radius:999px;padding:.55rem .85rem;cursor:pointer}
+  .cases button:hover{color:var(--text);border-color:rgba(53,214,224,.55)}
+  .cases button[aria-pressed="true"]{color:#00191c;background:var(--cool);border-color:transparent}
+
+  /* two columns: text beside a figure or a table */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,4vw,3rem);align-items:start;margin-top:1.2rem}
+  @media (max-width:920px){ .split{grid-template-columns:minmax(0,1fr)} }
+  .split .shot{margin-top:0}
+  .split h3:first-child{margin-top:0}
+
+  /* tables */
+  .tbl{overflow-x:auto;margin-top:1rem;max-width:760px}
+  .tbl.wide{max-width:none}
+  .facts,.data{width:100%;border-collapse:collapse;font-size:.95rem}
+  .facts th,.facts td{text-align:left;vertical-align:top;padding:.5rem .6rem .5rem 0;border-bottom:1px solid var(--line)}
+  .facts th{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;
+            color:var(--muted);width:34%;padding-top:.66rem}
+  .data th,.data td{text-align:left;padding:.5rem 1rem .5rem 0;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .data thead th{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+                 white-space:normal;vertical-align:bottom}
+  .data thead th i,.data thead th .u{text-transform:none;letter-spacing:0}
+  .data.wraps td,.data.wraps tbody th{white-space:normal;vertical-align:top}
+  @media (max-width:560px){ .data{font-size:.88rem} .data th,.data td{padding-right:.55rem} .data thead th{font-size:.64rem;letter-spacing:.03em} }
+  .data tbody th{font-weight:500;color:var(--text)}
+  .data .sep{color:var(--faint)}
+  .tnote{font-size:.85rem;color:var(--faint);margin-top:.55rem;max-width:80ch}
+  .notes{list-style:none;color:var(--muted);font-size:.97rem}
+  .notes li{margin:.55rem 0}
+  .notes strong{color:var(--text);font-weight:600}
+
+  /* cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-top:1.4rem}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.15rem 1.25rem}
+  .card .k{font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--warm)}
+  .card h3{margin:.35rem 0 .5rem;font-size:1.08rem;line-height:1.3}
+  .card p{color:var(--muted);font-size:.95rem}
+  .card p + p{margin-top:.45rem}
+  .card b{color:var(--text);font-weight:600}
+  .card ul{color:var(--muted);font-size:.93rem;margin:.5rem 0 0 1.05rem}
+  .card li{margin:.4rem 0}
+  .cards.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:980px){ .cards.three{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:640px){ .cards.three{grid-template-columns:1fr} }
+  .cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media (max-width:820px){ .cards.two{grid-template-columns:1fr} }
+
+  /* callout */
+  .lesson{border-left:3px solid var(--warm);background:rgba(255,194,75,.06);padding:.8rem 1rem;border-radius:0 10px 10px 0;margin-top:1.6rem;max-width:80ch}
+  .lesson .mono{display:block;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--warm);margin-bottom:.25rem}
+
+  /* an equation in the text */
+  .eq{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:1.2rem;color:var(--text);background:var(--panel);border:1px solid var(--line);
+      border-radius:10px;padding:.6rem .9rem;margin:.8rem 0;overflow-x:auto;white-space:normal}
+  .eq i{font-style:italic;padding-right:.08em}
+  .eq b{font-weight:700}
+  .eq sup,.eq sub{font-size:.68em;margin-left:.04em}
+  .eq .no{float:right;color:var(--faint);font-size:.85em;margin-left:1rem}
+  .eq .part{display:inline-block;margin-right:1.4rem;white-space:nowrap}
+  .eq .part.long{white-space:normal}
+  @media (max-width:560px){ .eq{font-size:1rem;padding:.55rem .7rem} }
+
+  .credits{list-style:none}
+  .credits li{font-size:.93rem;color:var(--muted);margin:.6rem 0;overflow-wrap:anywhere}
+  .credits li strong{color:var(--text);font-weight:600}
+  .credits a{color:inherit}
+
+  /* picture viewer */
+  .viewer{border:0;padding:0;margin:auto;background:transparent;color:var(--text);width:min(1600px,96vw);max-width:96vw;max-height:96vh}
+  .viewer::backdrop{background:rgba(4,6,10,.95)}
+  .viewer img{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:84vh;border-radius:10px;background:#000}
+  .viewer img.light{background:#fff}
+  .viewer p{font-size:.9rem;color:var(--muted);margin:.7rem auto 0;max-width:80ch;text-align:center}
+  .viewer-close{position:absolute;top:.5rem;right:.5rem;font:500 .72rem/1 "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;
+                color:var(--text);background:rgba(13,19,29,.85);border:1px solid var(--line);border-radius:999px;padding:.5rem .8rem;cursor:pointer}
+  /* ---------- ANTI-COPY LAYER (as on the portfolio) ---------- */
+  ::selection{background:transparent;color:inherit}
+  ::-moz-selection{background:transparent;color:inherit}
+
+  /* ---------- CONTENT PROTECTION ---------- */
+  html,body{
+    -webkit-touch-callout:none;            /* no iOS long-press copy/save menu */
+  }
+  *{
+    -webkit-user-select:none;
+    -moz-user-select:none;
+    -ms-user-select:none;
+    user-select:none;
+  }
+  img{
+    -webkit-user-drag:none;
+    -khtml-user-drag:none;
+    -moz-user-drag:none;
+    -o-user-drag:none;
+    user-drag:none;
+  }
+
+  /* Contact card stays selectable & copyable so visitors can always reach these */
+  .clink,.clink *{
+    -webkit-user-select:text;
+    -moz-user-select:text;
+    -ms-user-select:text;
+    user-select:text;
+    -webkit-touch-callout:default;
+  }
+
+  /* Neutralise print / print-to-PDF text capture */
+  @media print{
+    body *{visibility:hidden !important}
+    body::before{
+      content:"This page is protected. © Dr. George Constandinides — please view it online.";
+      visibility:visible;position:fixed;inset:0;display:block;padding:3rem;
+      font-family:"IBM Plex Mono",monospace;font-size:14px;line-height:1.6;color:#000;
+    }
+  }
+
+  /* Copy-attempt toast */
+  .copy-guard{
+    position:fixed;left:50%;bottom:1.5rem;transform:translate(-50%,160%);
+    z-index:9999;max-width:min(90vw,440px);
+    display:flex;align-items:center;gap:.7rem;
+    padding:.8rem 1.1rem;border-radius:8px;
+    background:rgba(13,19,29,0.92);border:1px solid var(--line);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:0 12px 40px rgba(0,0,0,0.45);
+    font-family:"IBM Plex Mono",monospace;font-size:.78rem;letter-spacing:.03em;
+    color:var(--text);line-height:1.45;
+    opacity:0;pointer-events:none;
+    transition:opacity .3s ease,transform .35s cubic-bezier(.2,.7,.2,1);
+  }
+  .copy-guard.show{opacity:1;transform:translate(-50%,0)}
+  .copy-guard .cg-dot{
+    width:8px;height:8px;border-radius:50%;flex:none;
+    background:radial-gradient(circle at 30% 30%,var(--cool),var(--hot));
+  }
+  @media (prefers-reduced-motion: reduce){
+    .copy-guard{transition:opacity .2s ease;transform:translate(-50%,0)}
+    .copy-guard:not(.show){opacity:0}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="https://ckleanth.github.io/George_Constandinides/">G. Constandinides<span>.</span></a>
+    <ul>
+      <li><a href="#gasifier">The gasifier</a></li>
+      <li><a href="#motion">In motion</a></li>
+      <li><a href="#codes">Two codes</a></li>
+      <li><a href="#measured">Measurements</a></li>
+      <li><a href="#model">Model</a></li>
+      <li><a href="#chemistry">Chemistry</a></li>
+      <li><a href="#checks">Checks</a></li>
+      <li><a href="#credits">Credits</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Case study · gasification · CFD</p>
+      <h1>A wood-powder cyclone gasifier in two codes</h1>
+      <p class="lede">Gasification turns a solid fuel into a combustible gas, mostly carbon monoxide and hydrogen, by burning only part of it in a short supply of air. In a cyclone gasifier the fuel and the air enter tangentially and swirl along the wall, and the gas leaves through a central tube. This study models the wood-powder cyclone gasifier of Fredriksson (1999), whose outlet gas was measured: 36&nbsp;kg/h of wood powder with 52.2&nbsp;kg/h of air, a quarter of the air that would burn the fuel completely.</p>
+      <p class="lede">One transient model, wood particles that dry, release their volatiles and gasify their char in a turbulent, reacting and radiating gas, runs in Ansys CFX 2025&nbsp;R2 and in OpenFOAM v1912 on the same 158&nbsp;320 hexahedral cells. Each code also runs the other code's gas chemistry, so that two like-for-like pairs compare the codes with the chemistry held the same, and all five runs are set against the measured outlet gas.</p>
+      <div class="tags"><span class="tag">Ansys CFX 2025&nbsp;R2</span><span class="tag">OpenFOAM v1912</span><span class="tag">gasification</span><span class="tag">Lagrangian particles</span><span class="tag">finite-rate chemistry</span><span class="tag">eddy dissipation</span><span class="tag">User Fortran</span><span class="tag">P1 radiation</span><span class="tag">Docker</span><span class="tag">ParaView</span><span class="tag">Cantera</span><span class="tag">Python</span></div>
+      <figure class="shot hero-shot">
+        <button class="zoom" type="button" aria-label="Enlarge the picture of the gasifier"><img src="assets/gasifier_sections.png" width="1421" height="1045" alt="Three tall sections through the cyclone, coloured by temperature, oxygen and carbon monoxide, and a plan of the swirl at the inlets: hot yellow gas hugs the wall just below the roof, the oxygen shows only at the two inlets, and carbon monoxide fills the body; in the plan, arrows circle along a glowing ring at the wall." decoding="async"></button>
+        <figcaption>The gasifier at 1.5&nbsp;s in Ansys CFX 2025&nbsp;R2 with OpenFOAM's integrated gas chemistry: temperature, O<sub>2</sub> (mol %, wet gas) and CO (mol %, dry gas) on the section through the axis, and the temperature with the gas velocity in the plane of the inlets, 0.06&nbsp;m below the roof. On the section, the oxygen falls below 1 mol % within 12&nbsp;cm of the roof, and the hottest gas, 2189&nbsp;K, lies 23&nbsp;mm from the wall and 7&nbsp;cm below the roof.</figcaption>
+      </figure>
+      <div class="stats">
+        <div class="stat"><div class="v"><em>1.5</em>&nbsp;s</div><div class="k">of the gasifier in each of five transient runs, three in OpenFOAM and two in CFX, with the wood particles tracked through the gas</div></div>
+        <div class="stat"><div class="v"><em>22</em>&nbsp;K</div><div class="k">between the two codes' outlet temperatures with one gas chemistry, the water-gas shift included; CO 2.8 and CO<sub>2</sub> 0.7&nbsp;points apart</div></div>
+        <div class="stat"><div class="v"><em>1.3</em>&nbsp;points</div><div class="k">above the measured CO of 19.9&nbsp;% (dry gas) in CFX with the integrated chemistry, the run nearest the measured temperature, CO and CO<sub>2</sub></div></div>
+        <div class="stat"><div class="v"><em>2.6</em>&nbsp;h</div><div class="k">for 1.5&nbsp;s of the gasifier in OpenFOAM on 32&nbsp;CPU&nbsp;cores, 22&nbsp;396 time steps (CFX's chemistry model)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="gasifier">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">The gasifier</p>
+        <h2>Wood powder, air and a swirl</h2>
+        <p>Fredriksson's cyclone 2 is a vertical cylinder 0.21&nbsp;m across and 1.08&nbsp;m tall with its cone. Two tangential inlets of 20 &times; 20&nbsp;mm, on opposite sides just below the roof, carry the air and the wood powder in. The gas leaves upwards through a central tube 0.08&nbsp;m wide that reaches 0.63&nbsp;m down into the body, and the char that is not converted falls out through a 0.085&nbsp;m opening at the foot of the cone. In case 1, 36&nbsp;kg/h of wood powder, in nine sieve classes from 20 to 1000&nbsp;µm, enters with 52.2&nbsp;kg/h of air at 15.1&nbsp;m/s: 188.4&nbsp;kW of fuel by its lower heating value.</p>
+        <p>In the swirl each particle dries, releases its volatiles (methane, hydrogen, carbon monoxide, carbon dioxide and water vapour) and gasifies its char with oxygen, carbon dioxide and steam, while the gas around it burns and reforms. The air's oxygen is used up just below the roof, in a hot layer along the wall, and the body below fills with gas rich in carbon monoxide (picture above).</p>
+      </div>
+      <figure class="shot light" style="max-width:760px">
+        <button class="zoom" type="button" aria-label="Enlarge Fig. 1"><img src="assets/gasifier_mesh.png" width="1446" height="1209" alt="Two black-line drawings of a structured mesh: on the left, a plan of the circular body with fine radial and ring lines and two straight inlet ducts meeting it tangentially on opposite sides; on the right, a tall section of the cylinder, the cone below it and the central outlet tube running up through the roof." loading="lazy" decoding="async"></button>
+        <figcaption><span class="mono">Fig. 1</span>The mesh of both codes' transient runs: 158&nbsp;320 hexahedra and 168&nbsp;118&nbsp;points, with the two tangential inlet ducts meshed. Left, the plan in the inlets' band (the inlet faces red; the gas outlet and the char outlet, seen from above, blue and green); right, the section through the axis, with the 0.4&nbsp;m outlet pipe above the roof (lengths in m).</figcaption>
+      </figure>
+      <p class="hint">Select any figure to enlarge it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="motion">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">In motion</p>
+        <h2>From start-up to full load</h2>
+        <p>The video follows the CFX run with OpenFOAM's integrated chemistry from 0.29 to 1.5&nbsp;s. Until 0.5&nbsp;s the fuel and the air rise to their full flows, and the video opens at 58&nbsp;% of that rise. Beside the fields, the outlet temperature and CO are drawn against OpenFOAM's run with the same chemistry and against the measurements: the outlet temperature peaks shortly after the rise and falls back, while the CO goes on climbing towards its final value.</p>
+      </div>
+      <figure class="vid">
+        <video controls muted playsinline preload="none" width="1920" height="1080" poster="assets/gasifier_poster.jpg" aria-label="Three sections through the cyclone fill with hot gas and carbon monoxide as the fuel comes in, beside a plan of the swirl at the inlets and two small charts in which the outlet temperature rises to a peak and falls back while the outlet carbon monoxide climbs past the measured band.">
+          <source src="assets/gasifier_1080p.mp4" type="video/mp4">
+        </video>
+        <figcaption><span class="mono">Video</span>The CFX run with OpenFOAM's integrated chemistry from 0.29 to 1.5&nbsp;s: temperature, O<sub>2</sub> and CO on the section through the axis, the temperature and the gas velocity in the plane of the inlets, and the outlet temperature and CO against OpenFOAM's run with the same chemistry and the measurements; 1&nbsp;s of video is 62.5&nbsp;ms of the run (19.4&nbsp;s).</figcaption>
+      </figure>
+      <p class="tnote">Cut with ParaView from the solver's saved steps, drawn with Python and Matplotlib and encoded with FFmpeg (H.264, 1920 &times; 1080, 485 frames, no sound).</p>
+    </div>
+  </section>
+
+  <section class="section" id="codes">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Two codes, two chemistries</p>
+        <h2>Five runs, two like-for-like pairs</h2>
+        <p>OpenFOAM integrates five global gas reactions over each time step, the water-gas shift CO + H<sub>2</sub>O &#8652; CO<sub>2</sub> + H<sub>2</sub> among them. CFX's own model takes for each reaction the smaller of its finite rate and the rate at which turbulence mixes the reactants (eddy dissipation), and its run here leaves the shift out. To compare the codes with the chemistry held the same, CFX's model was built into OpenFOAM as a chemistry library, and OpenFOAM's integration of all five reactions was brought into CFX through a User Fortran routine.</p>
+      </div>
+      <div class="tbl wide">
+        <table class="data wraps">
+          <thead><tr><th scope="col">Run</th><th scope="col">Gas chemistry</th><th scope="col">Water-gas shift</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">OpenFOAM, own chemistry</th><td>finite rate, integrated over each step</td><td>yes</td></tr>
+            <tr><th scope="row">OpenFOAM, own chemistry, no shift</th><td>the same</td><td>no</td></tr>
+            <tr><th scope="row">OpenFOAM, CFX's chemistry</th><td>CFX's model: finite rate with eddy dissipation, integrated over each step</td><td>no</td></tr>
+            <tr><th scope="row">CFX, own chemistry</th><td>finite rate with eddy dissipation</td><td>no</td></tr>
+            <tr><th scope="row">CFX, OpenFOAM's chemistry</th><td>OpenFOAM's, integrated over each step</td><td>yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tnote">The like-for-like pairs: OpenFOAM and CFX with CFX's chemistry, and OpenFOAM and CFX with OpenFOAM's chemistry. The CFX run with OpenFOAM's chemistry takes over at 0.247&nbsp;s from a CFX run with CFX's own chemistry, 0.75&nbsp;s before the means below start.</p>
+      <div class="split" style="margin-top:1.6rem">
+        <div class="prose">
+          <h3>CFX's chemistry in both codes</h3>
+          <p>OpenFOAM's outlet CO<sub>2</sub> agrees with CFX's within 0.5&nbsp;points, 12.7 against 12.2&nbsp;% of the wet gas. OpenFOAM's gas leaves 60&nbsp;K hotter, with 17.1 against 15.6&nbsp;% CO in the dry gas.</p>
+          <h3>OpenFOAM's chemistry in both codes</h3>
+          <p>The outlet temperatures lie 22&nbsp;K apart, 1359&nbsp;K in OpenFOAM against 1336&nbsp;K in CFX, with CO at 24.1 against 21.2&nbsp;% of the dry gas and CO<sub>2</sub> at 7.2 against 8.0&nbsp;% of the wet gas (the differences come from the unrounded means). With CFX running OpenFOAM's chemistry instead of its own, the codes' difference shrinks from 8.5 to 2.8&nbsp;points in CO and from 4.9 to 0.7&nbsp;points in CO<sub>2</sub>; the CFX run with OpenFOAM's chemistry also steps in time at first order, where the one with its own steps at second order.</p>
+        </div>
+        <div class="prose">
+          <h3>What the pairs show</h3>
+          <p>In both pairs OpenFOAM's gas leaves hotter, drier and richer in hydrogen and carbon monoxide than CFX's. With the chemistry the same, what remains lies in what the codes do not share: the discretisation, the time stepping, the particle models and the way each averages the outlet gas (section <a href="#model">Model</a>).</p>
+          <h3>The water-gas shift sets the split of CO and CO<sub>2</sub></h3>
+          <p>The two runs with the shift leave more CO and less CO<sub>2</sub> than the three without it, and their outlet gas stands at the shift's equilibrium. Brought to that equilibrium, the outlet gas of OpenFOAM's run without the shift holds the CO and CO<sub>2</sub> of its run with the shift within the measured uncertainty.</p>
+        </div>
+      </div>
+      <figure class="shot light" style="margin-top:1.8rem">
+        <button class="zoom" type="button" aria-label="Enlarge Fig. 2"><img src="assets/gasifier_outlet_histories.png" width="1760" height="1024" alt="Six line charts against time from 0 to 1.5 seconds, one line per run: the outlet temperature rises to a peak between 0.6 and 0.8 seconds and settles well above the grey measured band; CO and CO2 rise from zero and settle in two groups, the runs with the shift above and below the measured band, the others on its other side; CH4 stays below the measured band in every run; H2 and H2O have no measurement." loading="lazy" decoding="async"></button>
+        <figcaption><span class="mono">Fig. 2</span>The outlet gas over time in the five runs against the measurements (dashed, with their uncertainty in grey): temperature (a), CO in the dry gas (b), and CO<sub>2</sub> (c), CH<sub>4</sub> (d), H<sub>2</sub> (e) and H<sub>2</sub>O (f) in the wet gas. The means are taken from 1.0&nbsp;s, half a second after the fuel reaches its full flow.</figcaption>
+      </figure>
+      <div class="lesson">
+        <span class="mono">Run times</span>
+        On 32&nbsp;CPU&nbsp;cores, OpenFOAM ran 1.5&nbsp;s of the gasifier in 2.6&nbsp;h with CFX's chemistry model and in 4.3&nbsp;h with its own without the shift. Integrating the shift made each step about 8 to 11 times as costly: that run took 59.2&nbsp;h on 8&nbsp;CPU&nbsp;cores in Docker. CFX's run with OpenFOAM's chemistry took 11.8&nbsp;h from 0.29 to 0.5&nbsp;s and 27.7&nbsp;h from 0.5 to 1.5&nbsp;s, on 4 partitions. These are wall times on machines that also ran other work, not benchmarks.
+      </div>
+      <p class="hint">Select any figure to enlarge it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="measured">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Against the measurements</p>
+        <h2>The runs against the measured outlet gas</h2>
+        <p>Fredriksson measured the outlet gas's temperature and its CO, CO<sub>2</sub> and CH<sub>4</sub>; hydrogen and water vapour were not measured. The gas analysis holds within 5&nbsp;% of the values, and the shielded thermocouple reads 20 to 30&nbsp;K above a suction pyrometer. Of the five runs, CFX with OpenFOAM's chemistry lies nearest the measurements in temperature (180&nbsp;K above), CO (1.3&nbsp;points above) and CO<sub>2</sub> (1.5&nbsp;points below).</p>
+      </div>
+      <div class="tbl wide">
+        <table class="data">
+          <thead><tr><th scope="col">Outlet, mean over 1.0 to 1.5&nbsp;s</th><th scope="col">T <span class="u">(K)</span></th><th scope="col">CO, dry <span class="u">(%)</span></th><th scope="col">CO<sub>2</sub>, wet <span class="u">(%)</span></th><th scope="col">CH<sub>4</sub>, wet <span class="u">(%)</span></th><th scope="col">H<sub>2</sub>, wet <span class="u">(%)</span></th><th scope="col">H<sub>2</sub>O, wet <span class="u">(%)</span></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Measured</th><td>1156 &plusmn; 30</td><td>19.9 &plusmn; 1.0</td><td>9.5 &plusmn; 0.5</td><td>3.0 &plusmn; 0.2</td><td>&ndash;</td><td>&ndash;</td></tr>
+            <tr><th scope="row">OpenFOAM, own chemistry</th><td>1359</td><td>24.1</td><td>7.2</td><td>1.1</td><td>17.1</td><td>11.6</td></tr>
+            <tr><th scope="row">OpenFOAM, own chemistry, no shift</th><td>1435</td><td>15.1</td><td>14.2</td><td>1.5</td><td>23.1</td><td>5.0</td></tr>
+            <tr><th scope="row">OpenFOAM, CFX's chemistry</th><td>1444</td><td>17.1</td><td>12.7</td><td>1.1</td><td>22.5</td><td>6.0</td></tr>
+            <tr><th scope="row">CFX, own chemistry</th><td>1384</td><td>15.6</td><td>12.2</td><td>0.7</td><td>20.1</td><td>9.2</td></tr>
+            <tr><th scope="row">CFX, OpenFOAM's chemistry</th><td>1336</td><td>21.2</td><td>8.0</td><td>0.6</td><td>16.1</td><td>13.3</td></tr>
+            <tr><th scope="row">Fredriksson's CFD</th><td>1300</td><td>24.3</td><td>6.9</td><td>&ndash;</td><td>20.8</td><td>11.2</td></tr>
+            <tr><th scope="row">Equilibrium</th><td>969</td><td>27.3</td><td>7.5</td><td>0.8</td><td>24.0</td><td>4.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tnote">Mole fractions of the dry or the wet gas, as measured. Fredriksson's own model (adiabatic, its volatiles at equilibrium) has no CH<sub>4</sub>; Equilibrium is the adiabatic chemical equilibrium of the case's inputs, from Cantera. The &plusmn; values are the measured uncertainties.</p>
+      <div class="split" style="margin-top:1.6rem">
+        <div class="prose">
+          <h3>Temperature</h3>
+          <p>Every run leaves its gas 180 to 288&nbsp;K hotter than the measured 1156&nbsp;K; Fredriksson's own adiabatic model was 144&nbsp;K above it. The runs' walls are adiabatic: cooling their outlet gas to the measured temperature would take 3.4 to 5.7&nbsp;% of the fuel's heat input, where Fredriksson put the wall heat loss at no more than 1&nbsp;%. The adiabatic walls account for part of the gap, not all of it.</p>
+          <h3>Methane</h3>
+          <p>Every run leaves less CH<sub>4</sub> than the measured 3.0&nbsp;%. The runs keep 7 to 17&nbsp;% of the CH<sub>4</sub> that the volatiles bring, where the measurement would be about 35&nbsp;%, in both codes, with and without the mixing limit.</p>
+        </div>
+        <div class="prose">
+          <h3>CO and CO<sub>2</sub></h3>
+          <p>The measured CO and CO<sub>2</sub> lie between the runs with the shift (more CO, less CO<sub>2</sub>) and those without it. As the gas cools, the shift's equilibrium moves towards CO<sub>2</sub> and hydrogen: settled at the measured 1156&nbsp;K, the outlet gas of the two CFX runs would hold CO and CO<sub>2</sub> within the measured uncertainty (19.1 and 9.5&nbsp;% with CFX's own chemistry, 19.2 and 9.4&nbsp;% with OpenFOAM's). This is a calculation on the outlet gas, not a run.</p>
+          <h3>Far from equilibrium</h3>
+          <p>At chemical equilibrium the same inputs would leave at 969&nbsp;K with 27.3&nbsp;% CO: the gasifier stays far from equilibrium, so the model must resolve the reaction rates and the time the particles spend in the gas.</p>
+        </div>
+      </div>
+      <figure class="shot light" style="margin-top:1.8rem">
+        <button class="zoom" type="button" aria-label="Enlarge Fig. 3"><img src="assets/gasifier_outlet_means.png" width="1840" height="992" alt="Six dot charts, one row per source: the measurement in black with its error bar, the five runs in colour, Fredriksson's model and the equilibrium; the runs' temperatures lie between 1336 and 1444 K, above the measured 1156 K, and the runs with and without the shift fall on either side of the measured CO and CO2." loading="lazy" decoding="async"></button>
+        <figcaption><span class="mono">Fig. 3</span>The means over 1.0 to 1.5&nbsp;s of the five runs against the measurements, Fredriksson's model and the equilibrium: outlet temperature (a), CO in the dry gas (b), and CO<sub>2</sub> (c), CH<sub>4</sub> (d), H<sub>2</sub> (e) and H<sub>2</sub>O (f) in the wet gas.</figcaption>
+      </figure>
+      <p class="hint">Select any figure to enlarge it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="model">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">The model</p>
+        <h2>One model on the same cells in two codes</h2>
+        <p>The gas is a mixture of seven species, N<sub>2</sub>, O<sub>2</sub>, CH<sub>4</sub>, CO, CO<sub>2</sub>, H<sub>2</sub> and H<sub>2</sub>O, with NASA polynomial thermodynamics, in turbulent flow (RNG <i>k</i>&ndash;&epsilon;, with the same constants in both codes) and with P1 radiation between the gas, the particles and the walls. The wood enters as Lagrangian particles, two-way coupled to the gas in mass, momentum and energy. Each particle dries, releases its volatiles at one first-order rate, and gasifies its char by three surface reactions, with oxygen, carbon dioxide and steam, each limited by the diffusion of its gas to the particle. The volatiles are one fixed mixture of CH<sub>4</sub>, H<sub>2</sub>, CO, CO<sub>2</sub> and H<sub>2</sub>O that closes the fuel's carbon, hydrogen, oxygen and heat of combustion, by the method of Fletcher et al. (2000).</p>
+        <p>The gas reacts in five global steps, (1) to (4) of Jones and Lindstedt (1988) and (5) of Westbrook and Dryer (1981); the water-gas shift (4) runs both ways, its reverse rate set by the equilibrium constant:</p>
+      </div>
+      <p class="eq"><span class="part">CH<sub>4</sub> + &frac12; O<sub>2</sub> &rarr; CO + 2 H<sub>2</sub></span><span class="no">(1)</span></p>
+      <p class="eq"><span class="part">CH<sub>4</sub> + H<sub>2</sub>O &rarr; CO + 3 H<sub>2</sub></span><span class="no">(2)</span></p>
+      <p class="eq"><span class="part">H<sub>2</sub> + &frac12; O<sub>2</sub> &rarr; H<sub>2</sub>O</span><span class="no">(3)</span></p>
+      <p class="eq"><span class="part">CO + H<sub>2</sub>O &#8652; CO<sub>2</sub> + H<sub>2</sub></span><span class="no">(4)</span></p>
+      <p class="eq"><span class="part">CO + &frac12; O<sub>2</sub> &rarr; CO<sub>2</sub></span><span class="no">(5)</span></p>
+      <div class="split" style="margin-top:1.6rem">
+        <div>
+          <h3>Case 1</h3>
+          <div class="tbl" style="margin-top:.4rem">
+            <table class="facts">
+              <tbody>
+                <tr><th scope="row">Body</th><td>0.21&nbsp;m across, 1.08&nbsp;m tall with its cone</td></tr>
+                <tr><th scope="row">Inlets</th><td>two tangential, 20 &times; 20&nbsp;mm, opposite each other</td></tr>
+                <tr><th scope="row">Gas outlet</th><td>central tube 0.08&nbsp;m wide, 0.63&nbsp;m deep</td></tr>
+                <tr><th scope="row">Fuel</th><td>wood powder, 36&nbsp;kg/h, 20 to 1000&nbsp;µm, 500&nbsp;kg/m³</td></tr>
+                <tr><th scope="row">Wood, by mass</th><td>C 49.3&nbsp;%, H 6.0&nbsp;%, O 40.4&nbsp;%, ash 1.3&nbsp;%, moisture 3&nbsp;%</td></tr>
+                <tr><th scope="row">Air</th><td>52.2&nbsp;kg/h at 15.1&nbsp;m/s, equivalence ratio 0.25</td></tr>
+                <tr><th scope="row">Fuel input</th><td>188.4&nbsp;kW (lower heating value)</td></tr>
+                <tr><th scope="row">Walls</th><td>adiabatic</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>Differences between the implementations</h3>
+          <div class="tbl" style="margin-top:.4rem">
+            <table class="data wraps">
+              <thead><tr><th scope="col">Item</th><th scope="col">CFX</th><th scope="col">OpenFOAM</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Discretisation</th><td>vertex-based, coupled</td><td>cell-centred, segregated</td></tr>
+                <tr><th scope="row">Time stepping</th><td>second-order backward Euler with its own chemistry, first order with OpenFOAM's</td><td>first-order Euler</td></tr>
+                <tr><th scope="row">Char reactions</th><td>as the char forms</td><td>once the volatiles have gone</td></tr>
+                <tr><th scope="row">Wall functions</th><td>scalable</td><td>standard</td></tr>
+                <tr><th scope="row">Outlet gas</th><td>mass-flow-weighted mean of the local mole fractions</td><td>mole fractions of the mixed gas</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="chemistry">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Development</p>
+        <h2>Chemistry capability added to both codes</h2>
+        <p>As delivered, neither code runs the other's gas chemistry. Three extensions, each verified on its own before it went into the gasifier (section <a href="#checks">Checks</a>), make the like-for-like pairs possible.</p>
+      </div>
+      <div class="cards three">
+        <div class="card"><div class="k">OpenFOAM · chemistry library</div>
+          <h3>CFX's finite rate with eddy dissipation</h3>
+          <p>Each gas reaction takes the smaller of its Arrhenius rate and the turbulent mixing rate, inside OpenFOAM's integration of the chemistry over each step. It builds on OpenFOAM v1912 and v2512.</p></div>
+        <div class="card"><div class="k">OpenFOAM · particle library</div>
+          <h3>CFX's char gasification law</h3>
+          <p>The char in each particle reacts with oxygen, carbon dioxide and steam at a rate set by the surface kinetics and by the diffusion of each gas to the particle.</p></div>
+        <div class="card"><div class="k">CFX · User Fortran</div>
+          <h3>OpenFOAM's integrated gas chemistry</h3>
+          <p>The five gas reactions, the reversible water-gas shift among them, are integrated over each time step inside CFX 2025&nbsp;R2, while the particles' reactions stay CFX's.</p></div>
+      </div>
+      <div class="btns">
+        <a class="btn" href="https://ckleanth.github.io/Gasification_Chemistry/">The development behind them ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="checks">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Verification</p>
+        <h2>Each piece checked before the gasifier</h2>
+        <p>The char law in both codes and the two chemistry models carried from one code to the other were each checked on their own before they went into the gasifier.</p>
+      </div>
+      <div class="cards two">
+        <div class="card"><div class="k">Char gasification</div>
+          <p>Char particles carried in plug flow through hot nitrogen with O<sub>2</sub>, CO<sub>2</sub> or H<sub>2</sub>O, against the analytical solution of the rate law: the particle mass within 0.21&nbsp;% of its initial value in CFX and within 0.33&nbsp;% in OpenFOAM, where the same law was built as a library.</p></div>
+        <div class="card"><div class="k">CFX's chemistry in OpenFOAM</div>
+          <p>Its rates equal an independent implementation of CFX's equations to round-off, 960 rates within a relative 4&nbsp;&times;&nbsp;10<sup>&minus;16</sup>. Where the mixing limit cannot act it gives OpenFOAM's own chemistry to the last digit, and it gives the same numbers on OpenFOAM v1912 and v2512.</p></div>
+        <div class="card"><div class="k">OpenFOAM's chemistry in CFX</div>
+          <p>In a closed box the species keep within 4.5&nbsp;&times;&nbsp;10<sup>&minus;6</sup> of their change and the temperature within 1.1&nbsp;&times;&nbsp;10<sup>&minus;4</sup>&nbsp;K; 2 partitions give the result of 1 within 10<sup>&minus;7</sup>. In the gasifier the integration had no failure in the 4097 steps it recorded.</p></div>
+        <div class="card"><div class="k">The runs</div>
+          <p>Each OpenFOAM run reached 1.5&nbsp;s with its run checks passed, and CFX's run with its own chemistry converged every one of its 3080 steps. Between the last two tenths of a second the outlet temperatures change by 2.0 to 9.3&nbsp;K.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="status">
+    <div class="wrap">
+      <p class="eyebrow">Status</p>
+      <h2>Two codes compared like for like</h2>
+      <div class="split">
+        <div class="prose">
+          <h3>Limits</h3>
+          <ul>
+            <li>The walls are adiabatic, and every run leaves its gas 180 to 288&nbsp;K hotter than measured.</li>
+            <li>The char reactions take constants measured for coal char; wood char is more reactive.</li>
+            <li>The transient runs use one mesh, of 158&nbsp;320 cells.</li>
+            <li>The two codes average the outlet gas differently, which the pairs do not separate.</li>
+            <li>Every run leaves less CH<sub>4</sub> than measured.</li>
+            <li>From 1.395&nbsp;s every step of the CFX run with OpenFOAM's chemistry ended at the solver's limit of 10 coefficient loops, with RMS residuals up to 2.8&nbsp;&times;&nbsp;10<sup>&minus;3</sup> against the target of 10<sup>&minus;4</sup>; its outlet shows no jump.</li>
+          </ul>
+        </div>
+        <div class="prose">
+          <h3>Open</h3>
+          <p>Two OpenFOAM runs are prepared: one with a heat loss through the walls of 1&nbsp;% of the fuel's input, 1884&nbsp;W, and one on a finer mesh of 533&nbsp;880 cells. They will show how much of the temperature gap the walls carry, and how much the results depend on the mesh.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="credits">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Sources and credits</p>
+        <h2>Credits</h2>
+        <ul class="credits">
+          <li><strong>Simulation.</strong> Ansys CFX 2025&nbsp;R2, with a User Fortran routine for OpenFOAM's integrated chemistry; OpenFOAM v1912 (ESI-OpenCFD), with libraries for CFX's chemistry model and char law, in Docker containers and natively on Linux.</li>
+          <li><strong>The case and the measurements.</strong> C. Fredriksson, “Exploratory experimental and theoretical studies of cyclone gasification of wood powder”, doctoral thesis, Luleå University of Technology (1999).</li>
+          <li><strong>The gas reactions.</strong> W.&nbsp;P. Jones and R.&nbsp;P. Lindstedt, “Global reaction schemes for hydrocarbon combustion”, Combustion and Flame 73 (1988) 233&ndash;249, <a href="https://doi.org/10.1016/0010-2180(88)90021-1">doi.org/10.1016/0010-2180(88)90021-1</a>, as printed with units by E.-M. Wartha, M. Bösenhofer and M. Harasek, Combustion Science and Technology (2020), <a href="https://doi.org/10.1080/00102202.2020.1760257">doi.org/10.1080/00102202.2020.1760257</a>; C.&nbsp;K. Westbrook and F.&nbsp;L. Dryer, “Simplified reaction mechanisms for the oxidation of hydrocarbon fuels in flames”, Combustion Science and Technology 27 (1981) 31&ndash;43, <a href="https://doi.org/10.1080/00102208108946970">doi.org/10.1080/00102208108946970</a>.</li>
+          <li><strong>The fuel.</strong> The volatiles by the method of D.&nbsp;F. Fletcher, B.&nbsp;S. Haynes, F.&nbsp;C. Christo and S.&nbsp;D. Joseph, Applied Mathematical Modelling 24 (2000) 165&ndash;182, <a href="https://doi.org/10.1016/s0307-904x(99)00025-6">doi.org/10.1016/s0307-904x(99)00025-6</a>; the char kinetics of M.&nbsp;S. Alam, A.&nbsp;T. Wijayanta, K. Nakaso and J. Fukai, International Journal of Energy and Environmental Engineering 6 (2015) 255&ndash;265, <a href="https://doi.org/10.1007/s40095-015-0173-1">doi.org/10.1007/s40095-015-0173-1</a>.</li>
+          <li><strong>Pictures and videos.</strong> The sections cut with ParaView from the solvers' results, the plots and frames drawn with Python and Matplotlib, the video encoded with FFmpeg; the equilibrium computed with Cantera.</li>
+          <li><strong>Source.</strong> The figures, tables and numbers on this page come from the study's comparison of the five runs with the measurements (10&nbsp;December&nbsp;2026), its model guide, its record of the models' capability (11&nbsp;December&nbsp;2026) and its media hand-over (11&nbsp;December&nbsp;2026).</li>
+          <li><strong>Status.</strong> Simulation results, compared with published measurements.</li>
+        </ul>
+      </div>
+      <div class="btns">
+        <a class="btn primary" href="https://ckleanth.github.io/George_Constandinides/">Portfolio ↗</a>
+        <a class="btn" href="https://ckleanth.github.io/Gasification_Chemistry/">Extending CFX and OpenFOAM for gasification chemistry ↗</a>
+        <a class="btn" href="https://ckleanth.github.io/Thermal_Plasma/">A free-burning argon arc in two codes ↗</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Dr George Constandinides</span>
+    <span><a href="https://ckleanth.github.io/George_Constandinides/">Portfolio</a> · <a href="https://www.youtube.com/ckleanth">YouTube</a> · <a href="https://www.linkedin.com/in/georgeconstandinides/">LinkedIn</a></span>
+  </div>
+</footer>
+
+<dialog class="viewer" id="viewer" aria-label="Enlarged picture">
+  <button class="viewer-close" type="button">Close</button>
+  <img id="viewer-img" alt="">
+  <p id="viewer-cap"></p>
+</dialog>
+
+<script>
+/* Videos with a choice: a button swaps the player's video, poster, label and caption; a playing video goes on playing. */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('figure.switch'),function(box){
+    var v=box.querySelector('video'), s=v?v.querySelector('source'):null, cap=box.querySelector('.vcap');
+    var btns=box.querySelectorAll('.cases button');
+    if(!v||!s||!cap) return;
+    Array.prototype.forEach.call(btns,function(b){
+      b.addEventListener('click',function(){
+        if(b.getAttribute('aria-pressed')==='true') return;
+        var playing=!v.paused&&!v.ended;
+        Array.prototype.forEach.call(btns,function(o){ o.setAttribute('aria-pressed', o===b?'true':'false'); });
+        v.pause();
+        v.setAttribute('poster', b.getAttribute('data-poster'));
+        v.setAttribute('aria-label', b.getAttribute('data-label'));
+        s.setAttribute('src', b.getAttribute('data-src'));
+        cap.textContent=b.getAttribute('data-caption');
+        v.load();
+        if(playing){ var p=v.play(); if(p&&p.catch) p.catch(function(){}); }
+      });
+    });
+  });
+})();
+/* Picture viewer: a picture opens enlarged with its caption; a click, the button or Escape closes it. */
+(function(){
+  var d=document.getElementById('viewer');
+  if(!d||typeof d.showModal!=='function') return;
+  var im=document.getElementById('viewer-img'), cap=document.getElementById('viewer-cap');
+  Array.prototype.forEach.call(document.querySelectorAll('button.zoom'),function(btn){
+    btn.addEventListener('click',function(){
+      var i=btn.querySelector('img'), f=btn.closest('figure'), c=f?f.querySelector('figcaption'):null;
+      var lab=c?c.querySelector('.mono'):null, t=c?c.textContent:'';
+      im.src=i.currentSrc||i.src; im.alt=i.alt;
+      im.className=(f&&f.classList.contains('light'))?'light':'';
+      cap.textContent=lab?lab.textContent+' · '+t.slice(lab.textContent.length):t;
+      d.showModal();
+    });
+  });
+  d.addEventListener('click',function(e){ if(e.target!==cap) d.close(); });
+  d.addEventListener('close',function(){ im.removeAttribute('src'); });
+})();
+</script>
+<script>
+/* ---------- Content protection + reliable contact actions ---------- */
+(function(){
+  var NOTICE = '\u00A9 Dr. George Constandinides \u2014 Mechanical Engineer.\n'
+             + 'This content is protected.';
+  function attribution(){
+    var http = (location.protocol === 'http:' || location.protocol === 'https:');
+    return NOTICE + (http ? '\nOriginal: ' + location.href : '');
+  }
+
+  /* The contact card is deliberately exempt — visitors must be able to reach these */
+  function inContact(node){
+    while(node){
+      if(node.nodeType === 1 && node.classList && node.classList.contains('clink')) return true;
+      node = node.parentNode;
+    }
+    return false;
+  }
+  function selectionInContact(){
+    var sel = window.getSelection && window.getSelection();
+    if(!sel || sel.rangeCount === 0) return false;
+    return inContact(sel.anchorNode) || inContact(sel.focusNode);
+  }
+
+  /* Restrained toast, built from the page's own tokens */
+  var toast, msgEl, hideTimer;
+  var DEFAULT_MSG = 'This content is protected and can\u2019t be copied.';
+  function flash(text){
+    if(!toast){
+      toast = document.createElement('div');
+      toast.className = 'copy-guard';
+      toast.setAttribute('role','status');
+      toast.setAttribute('aria-live','polite');
+      var dot = document.createElement('span');
+      dot.className = 'cg-dot'; dot.setAttribute('aria-hidden','true');
+      msgEl = document.createElement('span');
+      toast.appendChild(dot); toast.appendChild(msgEl);
+      document.body.appendChild(toast);
+    }
+    msgEl.textContent = text || DEFAULT_MSG;
+    toast.classList.add('show');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2600);
+  }
+
+  /* Clipboard write that works on https AND file:// */
+  var allowCopyOnce = false;            /* lets our own copy bypass the poison below */
+  function legacyCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly','');
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;user-select:text;-webkit-user-select:text';
+    document.body.appendChild(ta);
+    ta.select(); try{ ta.setSelectionRange(0, text.length); }catch(_){}
+    var ok = false;
+    try{ allowCopyOnce = true; ok = document.execCommand('copy'); }catch(_){ ok = false; }
+    allowCopyOnce = false;
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+      return navigator.clipboard.writeText(text)
+        .then(function(){ return true; })
+        .catch(function(){ return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  /* Anything that still reaches the clipboard is replaced with an attribution notice */
+  function poison(e){
+    if(allowCopyOnce) return;            /* our own programmatic copy */
+    if(selectionInContact()) return;     /* allow copying contact details */
+    var cd = e.clipboardData || window.clipboardData;
+    if(cd){
+      try{
+        cd.setData('text/plain', attribution());
+        cd.setData('text/html', '<p>' + attribution().replace(/\n/g,'<br>') + '</p>');
+      }catch(_){}
+    }
+    e.preventDefault();
+    flash();
+  }
+  document.addEventListener('copy', poison, true);
+  document.addEventListener('cut',  poison, true);
+
+  /* Close the obvious extraction paths (contact card exempted) */
+  document.addEventListener('contextmenu', function(e){ if(inContact(e.target)) return; e.preventDefault(); flash(); }, true);
+  document.addEventListener('dragstart',   function(e){ e.preventDefault(); }, true);
+  document.addEventListener('selectstart', function(e){ if(inContact(e.target)) return; e.preventDefault(); }, true);
+
+  /* Shortcuts: copy / cut / select-all / save / view-source / print, plus a light devtools deterrent */
+  document.addEventListener('keydown', function(e){
+    var k = (e.key || '').toLowerCase();
+    var mod = e.ctrlKey || e.metaKey;
+    if(mod && ['c','x','a','s','u','p'].indexOf(k) !== -1){
+      if((k === 'c' || k === 'x') && selectionInContact()) return;   /* allow copying contact details */
+      e.preventDefault();
+      if(k === 'c' || k === 'x' || k === 'a') flash();
+      return;
+    }
+    if(e.key === 'F12'){ e.preventDefault(); return; }
+    if(mod && e.shiftKey && ['i','j','c'].indexOf(k) !== -1){ e.preventDefault(); }
+  }, true);
+
+  /* Reliable email: native mailto still fires for anyone with a mail client;
+     we also copy the address as a guaranteed fallback for those without one. */
+  function initMail(){
+    var links = document.querySelectorAll('a[href^="mailto:"]');
+    Array.prototype.forEach.call(links, function(a){
+      a.addEventListener('click', function(){
+        var addr = (a.getAttribute('href') || '').replace(/^mailto:/i,'').split('?')[0];
+        if(!addr) return;
+        /* No preventDefault: if a handler is registered, the mail client opens. */
+        copyText(addr).then(function(ok){
+          flash(ok ? 'Email address copied \u2014 opening your mail app\u2026 (paste it if nothing opens)'
+                   : 'Email: ' + addr);
+        });
+      });
+    });
+  }
+  if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', initMail); }
+  else{ initMail(); }
+})();
+</script>
+</body>
+</html>
